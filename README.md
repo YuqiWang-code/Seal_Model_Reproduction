@@ -74,6 +74,18 @@
 - IoU 的边界敏感性：Seal 目标平均 14.3 像素，把 GT 膨胀/腐蚀 1 像素当预测只能得到 IoU 0.3910 / 0.0826；表中 IoU 0.19–0.31 对应约 1–2 像素边界误差，不能读作分割质量百分比，须与 Fw/F1/Pd/Fa 合看，详见 [定义对照](docs/小目标评价指标_定义与代码对照.md#iou-的边界敏感性seal-gt-实测)。
 - 实验记录：[ACM](docs/ACM_Seal实验记录.md)、[DNA-Net](docs/DNANet_Seal实验记录.md)、[MSHNet](docs/MSHNet_Seal实验记录.md)、[UIU-Net](docs/UIU-Net_Seal实验记录.md)、[SCTransNet](docs/SCTransNet_Seal实验记录.md)、[RPCANet](docs/RPCANet_Seal实验记录.md)、[HDNet](docs/HDNet_Seal实验记录.md)、[ILNet](docs/ILNet_Seal实验记录.md)、[RPCANet++](docs/RPCANet++_Seal实验记录.md)、[L2SKNet](docs/L2SKNet_Seal实验记录.md)、[BGM](docs/BGM_Seal实验记录.md)、[DRPCA-Net](docs/DRPCA-Net_Seal实验记录.md)、[DURD](docs/DURD_Seal实验记录.md)、[DHiF](docs/DHiF_Seal实验记录.md)，汇总见 [Seal全监督基线评估汇总](docs/Seal全监督基线评估汇总.md)，定性图见 [Seal定性对比图](docs/Seal定性对比图.md)。
 
+## RGB-T 检测基线（Seal 训练 → Seal test，框转掩码）
+
+- 定位：回应审稿意见「Table 1 用 RGB+T 的 MLRF-Net 对比单模态红外方法」，补 4 个 RGB-T 对照。协议与全监督 IRSTD 基线相同：Seal train 训练、**Seal val 选检查点与置信度阈值**、Seal test 只跑一次，八项指标仍由根目录 `evaluate.py` 与 `evaluate_small_targets.py` 计算。实验记录见 [docs/RGBT_Seal实验记录.md](docs/RGBT_Seal实验记录.md)。
+- 方法：**ICAFusion**（PR24，RGB+T 双流 transformer 融合）、**CFT**（Cross-modality Fusion Transformer）、**C2Former**（TGRS24，旋转框检测头）、**Add-Fusion**（特征相加融合基线，取自 CFT 代码库配置）。原定的 UA-CMDet 因依赖 torch ≤1.5 时代的 mmdet CUDA 算子（`AT_CHECK` 已移除、CUDA 10.2 不支持 sm_89）无法构建，改为 Add-Fusion，表中 `Source` 记 `baseline`，不得当作某篇论文的已发表数值。
+- 数据：`tools/prepare_seal_rgbt_det.py` 把 GT 掩码转成检测框，生成 `rgbt_data/yolodual/`（YOLO 格式，visible/infrared/labels）与 `rgbt_data/c2former/`（`<stem>.jpg` + `<stem>_tir.jpg` + 8 点旋转框）。train 1,500 图/4,300 框，val 500/871，test 1,983/7,383。`Seal_data/{split}/RGB` 是 `.jpg`、`T` 是 `.tif`、`GT` 是 `.png`。
+- 训练：ICAFusion / CFT / Add-Fusion 在 RSML-3 的 `rgbt_yolo` 环境（torch 2.8.0+cu128，5090 sm_120），CFT 与 ICAFusion 的官方配置 60 epoch、batch 16、640²；C2Former 在 RSML-1 的 `rgbt_mm` 环境（torch 2.0.1+cu118、mmcv-full 1.7.2、mmdet 2.28.2、mmrotate 0.3.4 fork），schedule_2x 24 epoch、batch 2、lr 5e-4（batch 4 在 4090 上 OOM）。C2Former 的 anchors 必须保持官方 `scales=[4], ratios=[1.0]`，扩 anchor 会与 AlignConv 的 `fmap_size` 冲突。
+- 选择与阈值：YOLO 系列取训练中 val 最优的 `best.pt`；C2Former 无 EvalHook，对 epoch 18/21/24 在 val 上比较后取 epoch 18。阈值统一在 **val** 上用 `tools/sweep_det_conf.py` 扫（框→掩码后在 `AS1000Metrics` 上取 IoU 最大）：ICAFusion 0.20、CFT 0.30、Add-Fusion 0.30、C2Former 0.20。
+- 结果（第 35～38 行，均为 test 1,983 张一次性结果）：ICAFusion S 0.49851 / Fw 0.53697 / E 0.66184 / MAE 2.4913e-4 / IoU 0.35046 / F1 0.51903 / Pd 0.71936 / Fa 4.8983e-5；CFT 0.49827 / 0.51464 / 0.66284 / 2.6156e-4 / 0.34463 / 0.51261 / 0.73439 / 4.6242e-5；C2Former 0.49741 / 0.38308 / 0.62248 / 4.4741e-4 / 0.20033 / 0.33379 / 0.55926 / 1.9348e-4；Add-Fusion 0.49841 / 0.53327 / 0.66625 / 2.5077e-4 / 0.34903 / 0.51746 / 0.75538 / 4.4566e-5。四者 IoU 上限 0.35，Ours 为 0.51931。
+- 口径说明（正文与表注必须写）：这些方法只输出框，掩码取框的轴对齐外接矩形，因此 IoU 受「GT 面积 / 框面积」限制，属于对它们偏严的映射口径；`Supervision` 记 `Full GT`、`Modal` 记 `RGB-T`。Params / GFLOPs / FPS 三列未测，留空。
+- 产物：服务器 RSML-3 `rgbt_baselines/{eval,logs,runs}`、`rgbt_baselines/c2f_preds/`；RSML-1 `/data/seal_rgbt/{repos,runs,preds,tools,logs}`。定性图 `Ours/rgbt_qualitative/v1_20261202/rgbt_qualitative.{png,pdf}`（8 行：RGB / T / GT / 四个方法与 Ours，96 px 窗口），预览 `docs/assets/seal_rgbt_qualitative_v1.png`，脚本 `tools/build_rgbt_qualitative.py`。评估入口 `tools/eval_rgbt_det.sh`（`det_txt_to_masks.py` → `evaluate.py` → `evaluate_small_targets.py`）。
+- 该区块完全独立于第 3～20 行（跨域）与第 21～32 行（全监督红外），不得互相混填；审稿回复中引用这四行时，须同时说明「box→mask 映射」和「从零训练、仅在 Seal val 上选点」。
+
 ## FCT-SAM-WSCOD
 
 - 统一实验文档：[docs/FCT-SAM-WSCOD_Seal实验记录.md](docs/FCT-SAM-WSCOD_Seal实验记录.md)，包含直接测试与 Seal 重训的指标、配置、命令、产物路径和已知问题。

@@ -71,3 +71,11 @@ tmp/feature_v5/
 tmp/feature_v6/
 tmp/feature_v7/
 tmp/feature_v8/
+
+# RGB-T 检测基线：仓库克隆、数据与预测只留在服务器，入库评估 JSON 与工具
+rgbt_baselines/ICAFusion/
+rgbt_baselines/CFT/
+rgbt_baselines/C2Former/
+rgbt_baselines/*/runs/
+rgbt_baselines/*/logs/
+rgbt_data/

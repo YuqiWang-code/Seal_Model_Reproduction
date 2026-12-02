@@ -1,0 +1,40 @@
+{
+  "Seal": {
+    "S": 0.49840969709399247,
+    "F": 0.533274078686026,
+    "E": 0.6662460944795487,
+    "MAE": 0.0002507744648028165
+  },
+  "metrics": {
+    "IoU": 0.3490342735728597,
+    "F1": 0.5174579777702124,
+    "Pd": 0.7553839902478667,
+    "Fa": 4.456596904885089e-05
+  },
+  "counts": {
+    "n_images": 1983,
+    "tp": 69158,
+    "fp": 92429,
+    "fn": 36554,
+    "n_gt": 7383,
+    "n_pred": 6442,
+    "n_detected": 5577,
+    "false_alarm_pixels": 22922,
+    "total_pixels": 514338642
+  },
+  "protocol": {
+    "name": "AS1000Metrics",
+    "threshold": 0.5,
+    "threshold_operator": ">",
+    "gt_threshold_uint8": 128,
+    "match_distance": 3,
+    "distance_operator": "<",
+    "connectivity": 8,
+    "matching": "raster-order greedy one-to-one centroid matching",
+    "aggregation": "whole-dataset counts",
+    "Fa_definition": "unmatched prediction component area / total image pixels",
+    "units": "raw ratios [0,1]"
+  },
+  "prediction_dir": "/share_datasets/Seal_Model_Reproduction/rgbt_baselines/eval/AddFusion/test_masks",
+  "gt_dir": "/share_datasets/Seal_Model_Reproduction/Seal_data/test/GT"
+}
