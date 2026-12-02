@@ -118,4 +118,4 @@
 
 大文件服务器路径见 [docs/大文件服务器归档清单.md](docs/大文件服务器归档清单.md)。Ours 可视化归档为服务器 `Ours/vis.zip`，本地仅保留小样例与实验记录。
 
-本地维护代码和文档，服务器执行 GPU 推理及评估。大文件上传服务器后可删除本地副本。同步代码时保留服务器 `pretrain/` 和 `Seal_data/`，不重复传输大型数据与权重。服务器根目录 `evaluate.py` 的四个指标函数须与本地 `Ours/evaluate.py` 原文一致；入口路径适配同步本地与服务器，指标实现保持固定。
+本地维护代码和文档，服务器执行 GPU 推理及评估。**推送用 Windows 版 git**：`GIT_TERMINAL_PROMPT=0 "/c/Program Files/Git/mingw64/bin/git.exe" push origin main --progress`，MSYS 里的 `git`（niugit）没有凭据助手，`git push` 会静默等待用户名输入而挂住。大文件上传服务器后可删除本地副本。同步代码时保留服务器 `pretrain/` 和 `Seal_data/`，不重复传输大型数据与权重。服务器根目录 `evaluate.py` 的四个指标函数须与本地 `Ours/evaluate.py` 原文一致；入口路径适配同步本地与服务器，指标实现保持固定。
