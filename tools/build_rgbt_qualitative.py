@@ -33,6 +33,10 @@ METHODS = [
     ('CFT', ROOT / 'rgbt_baselines/eval/CFT/test_masks'),
     ('C2Former', ROOT / 'rgbt_baselines/eval/C2Former/test_masks'),
     ('Add-Fusion', ROOT / 'rgbt_baselines/eval/AddFusion/test_masks'),
+    # round 2 (2024-2026, GPU 1 only)
+    ('EI2Det', ROOT / 'rgbt_baselines2/eval/ei2det/test_masks'),
+    ('SFFR', ROOT / 'rgbt_baselines2/eval/sffr/test_masks'),
+    ('YOLOv11-RGBT', ROOT / 'rgbt_baselines2/eval/v11rgbt/test_masks'),
 ]
 OURS = ROOT / 'Ours/test_maps'
 
@@ -77,7 +81,8 @@ def main() -> int:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    rows = ['RGB', 'T', 'GT'] + [m for m, _ in METHODS] + ['Ours']
+    active = [m for m in METHODS if m[1].is_dir()]
+    rows = ['RGB', 'T', 'GT'] + [m for m, _ in active] + ['Ours']
     ncol, nrow = len(a.stems), len(rows)
     fig, axes = plt.subplots(nrow, ncol, figsize=(1.55 * ncol, 1.15 * nrow))
     axes = np.atleast_2d(axes)
@@ -103,7 +108,7 @@ def main() -> int:
         gt_panel = np.zeros((*gt[sl].shape, 3), dtype=np.uint8)
         gt_panel[gt[sl]] = 255
         panels.append(gt_panel)
-        for _, mask_dir in METHODS:
+        for _, mask_dir in active:
             panels.append(overlay(th[sl], load_mask(mask_dir / f'{stem}.png')[sl]
                                   if load_mask(mask_dir / f'{stem}.png') is not None else None))
         om = load_mask(OURS / f'{stem}.png')

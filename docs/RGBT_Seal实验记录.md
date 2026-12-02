@@ -108,3 +108,64 @@ python detect_twostream.py --weights runs/seal/<run>/weights/best.pt \
   --conf-thres 0.05 --save-txt --save-conf --nosave --device 0 --name <run>_test
 bash tools/eval_rgbt_det.sh <Method> runs/detect/<run>_test/labels rgbt_baselines/eval <conf>
 ```
+
+## 9. 第二轮（2024–2026，IF > 6，仅 GPU 1）
+
+第二轮为审稿意见补充的 4 个方法，均为 2024–2026 年、期刊影响因子 > 6 的多模态（RGB-T）检测方法，代码为作者官方实现。四个方法串行在 RSML-3 的**物理 GPU 1** 上训练（GPU 0 同时被另一个会话的 Ours 消融占用）。
+
+### 9.1 方法与环境
+
+| 方法 | 论文 | 代码 | 环境 |
+|---|---|---|---|
+| EI2Det | TCSVT 2025 | `hukefy/EI2Det` | `rgbt_yolo`（torch 2.8.0+cu128） |
+| SFFR | TGRS 2025 | `qchenyu1027/SFFR` | `rgbt_yolo` |
+| YOLOv11-RGBT | arXiv 2025（综合单阶段多光谱框架） | `wandahangFY/YOLOv11-RGBT` | `rgbt_yolo` |
+| RGFNet | TGRS 2025 | `uavdet/RGFNet` | 未完成（见 9.5） |
+
+平台约束：RSML-3 的两块卡是 RTX 5090（sm_120），只有 `torch 2.8.0+cu128` 提供对应内核；openmmlab 的 mmcv/mmdet 预编译包最高只到 cu121/torch 2.1（sm_90），因此**任何 mmdet / mmrotate / Paddle 系方法在 RSML-3 上无法训练**。RSML-1（4090，sm_89）可以，但本轮限定只用 GPU 1，故只选 YOLO 系代码。第一轮 C2Former 之所以跑在 RSML-1，原因相同。
+
+### 9.2 数据
+
+沿用第一轮的检测框数据 `rgbt_data/yolodual/`（YOLO 5 列）。YOLOv11-RGBT 的 RGBT 加载器要求成对目录（`imread(path)` + `imread(path.replace('visible','infrared'))`），因此另建硬链接树 `rgbt_data/rgbtv11/`：`visible/images/{train,val,test}`、`visible/labels/{train,val}`、`infrared/images/{train,val,test}`，配 `seal_rgbt.yaml`（`path`、`train: visible/images/train`、`val: visible/images/val`、`nc: 1`、`names: ['seal']`）。硬链接不占额外空间（409 M）。
+
+### 9.3 代码改动（仅环境适配，不改算法）
+
+**EI2Det**
+- `data/seal/seal_rgbt.yaml`、`config/EIIDet_MFAD.yaml` 的 `nc: 6 → 1`。
+- `np.int/np.float/np.bool → int/float/bool`（numpy 1.24 已移除别名）。
+- `train.py:561`、`test.py:366` 的 `check_requirements()` 改为 `pass`（上游钉死 `numpy==1.18.5`，在 torch 2.8/cu128 下无法构建）。
+- 新增 `models/yolo.py` 兼容层（上游把 `yolo.py` 改名为 `yolo_test.py`，加载 `yolov5l.pt` 时报 `ModuleNotFoundError: No module named 'models.yolo'`）。
+- `utils/datasets.py` 的 `img2label_paths` 增加 `else: sa = 'images'` 分支（第一轮缓存按 `images/` 符号链接生成，键名既不含 `visible` 也不含 `infrared`，否则 `UnboundLocalError: local variable 'sa'`）。
+- `train.py:145` 与 `test.py` 的标签目录改为读 `data_dict.get('labels_val', ...'/labels/val')`（上游写死 `'/labels/test'`，会在训练期评估测试集）。
+- `utils/datasets.py:534`、`:911` 的 `assert l.shape[1] == 6` 前补一列零（作者要求 6 列，我们的标签是 5 列；后续只用 `l[:, 1:5]`）。
+- 训练/推理必须 `export CUDA_VISIBLE_DEVICES=1` **在 python 启动前**生效：`train.py:227` 在 `device_count() > 1` 时启用 `DataParallel`，CUDA 已初始化后 `select_device` 再改环境变量为时已晚，会把模型摊到两块卡上并以 GPU 0 为主（曾与另一个会话的消融抢显存）。
+
+**SFFR**
+- `data/multispectral/seal_rgbt.yaml`（含 `labels_val`）、`models/yolov5l-CLLADetect.yaml` 的 `nc: 1`。
+- `train.py:129` 标签目录改为 `data_dict.get('labels_val', ...)`；`check_requirements()` 置为 `pass`（注意保留缩进，否则 `IndentationError`）；`np.int → np.int64`。
+- `detect_twostream.py:84` 的 `model([img.half(), img2.half()], augment=False)` 改为 `model(img.half(), img2.half(), augment=False)`——该脚本未跟上 `Model.forward(x1, x2, augment)` 的签名，否则 `TypeError: forward() missing 1 required positional argument: 'x2'`。
+- 训练脚本复制为 `seal_sffr_run.py` 运行，避免被其它会话的 `pkill -f train.py` 误杀。
+
+**YOLOv11-RGBT**
+- 依赖补装 `psutil`、`efficientnet_pytorch`、`timm`、`einops`。
+- **必须**用 `device='1'` 且不要预设 `CUDA_VISIBLE_DEVICES`：ultralytics 会用**逻辑**设备号覆写 `CUDA_VISIBLE_DEVICES`，若先 `CUDA_VISIBLE_DEVICES=1` 再传 `device='0'`，实际落在物理 GPU 0。
+- 配置 `ultralytics/cfg/models/11-RGBT/yolo11-RGBT-midfusion-CAS.yaml`，`use_simotm='RGBT'`、`channels=4`、`pairs_rgb_ir=['visible','infrared']`，从零训练（`pretrained=False`），640²、batch 16、60 epoch。
+
+### 9.4 结果
+
+检查点与置信度阈值的选择规则与第一轮完全一致：YOLO 系取训练中 **val** 最优的 `best.pt`；阈值在 **val** 上用 `tools/sweep_det_conf.py` 扫（框→掩码后 `AS1000Metrics` 的 IoU 最大），选定后再对 test 跑一次。
+
+| 方法 | val 最优 mAP@.5 | 选定 conf | val IoU | S | Fw | E | MAE | IoU | F1 | Pd | Fa |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| EI2Det | 0.5072 | 0.20 | 0.42420 | 0.49842 | 0.52552 | 0.66228 | 0.00025536 | 0.33954 | 0.50694 | 0.71096 | 4.4758e-05 |
+| SFFR | 0.5809 | 0.30 | 0.42488 | 0.49861 | 0.50707 | 0.65184 | 0.00026053 | 0.34756 | 0.51584 | 0.70270 | 4.4115e-05 |
+| YOLOv11-RGBT | 见日志 | 见日志 | 见日志 | 见日志 | 见日志 | 见日志 | 见日志 | 见日志 | 见日志 | 见日志 | 见日志 |
+
+与第一轮四个 RGB-T 方法（ICAFusion IoU 0.35046、CFT 0.34463、C2Former 0.20033、Add-Fusion 0.34903）相比，本轮两个方法处于同一档（0.34–0.35），均明显低于 Ours 的 0.51931；口径完全相同（框→轴对齐外接矩形→掩码，同一套八项指标）。
+
+**EI2Det 的坐标格式坑（重要）**：EI2Det 的 `test.py` 写出的 txt 是 `(idx, x1, y1, w, h, conf)` 的**像素左上角**格式，而它调用的 `xyxy2xywh2` 名字像"转中心点"，实际返回左上角。若按中心点解释，Seal val 上框级 AP@0.5 只有 0.0004；按左上角解释则得 0.4995，与它自己打印的 mAP@0.5 0.5072 吻合。转换脚本 `tmp/rgbt2/convert_ei2det_txt.py` 因此默认 `--format x1y1`。
+
+### 9.5 未完成项
+
+- **RGFNet（TGRS 2025）**：仓库基于 ultralytics 的 OBB 检测器，需 8 点旋转框标注与 `yolov8s-obb.pt` 预训练权重，且融合模块来自 `Burstormer-main`。在 GPU 1 被串行占用、且需新建 OBB 数据与调通 mamba 模块的情况下，本轮未启动。若需要补齐第 4 个方法，建议在 GPU 空闲时单独排期。
+- 另有两个候选被排除：**LF-MDet（TGRS 2024）** 仓库只放了 README 与 `convert_yolo.py`（"code will be released soon"）；**M2D-LIF（ICCV 2025）** 的 `train_dist.py` 需要 `./checkpoint/monomodal/FLIR_{rgb,ir}.pt` 教师权重（百度网盘，服务器不可达），DAMSDet 为 PaddlePaddle、RSDet 为 mmdet 系（sm_120 无可用算子）。
