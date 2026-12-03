@@ -171,3 +171,36 @@ YOLOv11-RGBT 是三者里最弱的一行，原因写在结果里而不是靠调�
 
 - **RGFNet（TGRS 2025）**：仓库基于 ultralytics 的 OBB 检测器，需 8 点旋转框标注与 `yolov8s-obb.pt` 预训练权重，且融合模块来自 `Burstormer-main`。在 GPU 1 被串行占用、且需新建 OBB 数据与调通 mamba 模块的情况下，本轮未启动。若需要补齐第 4 个方法，建议在 GPU 空闲时单独排期。
 - 另有两个候选被排除：**LF-MDet（TGRS 2024）** 仓库只放了 README 与 `convert_yolo.py`（"code will be released soon"）；**M2D-LIF（ICCV 2025）** 的 `train_dist.py` 需要 `./checkpoint/monomodal/FLIR_{rgb,ir}.pt` 教师权重（百度网盘，服务器不可达），DAMSDet 为 PaddlePaddle、RSDet 为 mmdet 系（sm_120 无可用算子）。
+
+## 10. 复杂度实测（Params / GFLOPs / FPS，行 35～41）
+
+### 10.1 协议
+
+与行 21～32 的 12 个全监督基线同一套 harness（`tools/measure_complexity_*`），只有输入形态随方法自身的工作分辨率变化：
+
+- **输入**：双流方法各为 `1×3×640×640`（RGB 与热红外各一张，共两次前向的内部融合）；YOLOv11-RGBT 的 RGBT 融合模型是单张 `1×4×640×640`（RGB 3 通道 + 热红外 1 通道拼成 4 通道）；C2Former 用它的补齐工作尺寸 `1×3×448×640` ×2 流。
+- **精度与批量**：FP32、batch 1、`torch.no_grad()`。
+- **Params**：`sum(p.numel() for p in model.parameters())`，即全部参数（不是 thop 计数）。
+- **GFLOPs**：乘加数（MACs）。YOLO 系用 `torch.utils.flop_counter.FlopCounterMode`，其报告值对 conv/matmul 是 2×MACs，故代码里再除以 2；C2Former 因 torch 2.0.1 没有 `flop_counter`，改用 `mmcv.cnn.utils.flops_counter.get_model_complexity_info`（同样除以 2）。两条路径都对齐行 21～32 的「论文 FLOPs = MACs」口径。
+- **FPS**：`1 / 中位数延迟`，先跑 200 次预热把 5090 的时钟从空闲拉满，再「3 轮 ×（50 次预热 + 100 次计时）」，取最好一轮的中位数；每轮都 `torch.cuda.synchronize()`。
+- **脚本**：`tools/measure_complexity_rgbt.py --kind {icafusion,cft,addfusion,sffr,ei2det,v11rgbt} --json results/complexity/<kind>.json`（服务器 `rgbt_yolo` 环境，`CUDA_VISIBLE_DEVICES=1`）；C2Former 用 `tmp/rgbt2/measure_c2former.py`（服务器 RSML-1 的 `rgbt_mm` 环境）。
+
+### 10.2 结果（已填入 xlsx 第 13～15 列）
+
+| 行 | 方法 | Params↓ (M) | GFLOPs↓ | FPS↑ | 输入 | 测量机 |
+|---:|---|---:|---:|---:|---|---|
+| 35 | ICAFusion | 120.252 | 96.111 | 73.79 | 2×3×640² | RTX 5090 |
+| 36 | CFT | 207.850 | 112.407 | 41.63 | 2×3×640² | RTX 5090 |
+| 37 | C2Former | 120.811 | 62.162 | 38.53 | 2×3×448×640 | **RTX 4090** |
+| 38 | Add-Fusion | 73.707 | 94.790 | 91.68 | 2×3×640² | RTX 5090 |
+| 39 | EI2Det | 128.587 | 110.189 | 56.54 | 2×3×640² | RTX 5090 |
+| 40 | SFFR | 167.177 | 110.842 | 51.93 | 2×3×640² | RTX 5090 |
+| 41 | YOLOv11-RGBT | 3.895 | 4.925 | 115.56 | 1×4×640² | RTX 5090 |
+
+### 10.3 读表注意
+
+1. **与行 21～32 不是同一输入尺寸**：那 12 个基线是单窗 `1×C×256×256`，这里是 `640²` 的双（或 4 通道）输入，GFLOPs 不能直接横向比较；要比较请换算成「一张 Seal 图」的成本（下一条）。
+2. **一张 Seal 图（622×417）在这些检测器里只做 1 次 letterbox 到 640² 的前向**，不像行 21～32 那样需要 12 个 256² 滑窗，所以单图成本 ≈ 表中 GFLOPs，单图吞吐 ≈ 表中 FPS（行 21～32 是单图成本 ≈ 12×GFLOPs、吞吐 ≈ FPS/12）。正文若要给「每图成本」，请按这条换算后再和 Ours 的 5935.7 G/图、9.65 图/秒并列。
+3. **C2Former 的 FPS 不可与其余六行直接比较**：mmcv 1.7.2 没有 sm_120 的预编译包，它只能在 RSML-1 的 RTX 4090 上跑（同批测试里 5090 相对 3090 快 2.1–4.6×，4090 与 5090 的比值未标定）。其 Params/GFLOPs 与硬件无关，可以横向用。
+4. **YOLOv11-RGBT 的 3.895 M 是 `yolo11-RGBT-midfusion-CAS.yaml` 的默认（n 级）宽度**，不是 YOLO11-l。该行本来就标注了「从零训练 + 60 epoch」（无可用双流 COCO 权重），复杂度一栏同样必须带这个说明，否则 3.895 M / 4.925 G 会被误读成「方法本身很轻」。若要给它一个 l 级规模，需要按 `scales` 显式指定并重训 300+ epoch。
+5. 交叉核对：CFT 的训练日志自报 `207,850,038 params`，与表中 207.850 M 完全一致；ICAFusion/SFFR/EI2Det 的双流主干都在 640² 下 95–112 GFLOPs，量级一致，说明计数口径没有跑偏。
