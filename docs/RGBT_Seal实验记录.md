@@ -7,11 +7,12 @@
 | 方法 | 来源 | 官方代码 | 输入 |
 |---|---|---|---|
 | ICAFusion | Pattern Recognition 145:109913 (2024) | https://github.com/chanchanchan97/ICAFusion | RGB + T 双流，transformer 融合 |
-| CFT | arXiv 2110.00246（Cross-modality Fusion Transformer） | https://github.com/DocF/multispectral-object-detection | RGB + T 双流，CFT 融合模块 |
+| CFT | **arXiv:2111.00273**（Fang Qingyun / Han Dapeng / Wang Zhaokui, 2021；另有 SSRN 2022 预印本；未见同行评审版本——ICGNC 2024 的《Cross-Modality Fusion **Deformable** Transformer》是另三位作者的另一篇工作，其参考文献 [12] 还引用了本方法） | https://github.com/DocF/multispectral-object-detection | RGB + T 双流，CFT 融合模块 |
 | C2Former | IEEE TGRS 2024 | https://github.com/yuanmaoxun/C2Former | RGB + T 双流，旋转框检测头 |
 | Add-Fusion | 融合基线（UA-CMDet 等论文中的 feature-addition 对照） | CFT 代码库的 `yolov5l_fusion_add` 配置 | RGB + T 特征相加 |
 
 - 四个模型均**从零初始化**（YOLO 系列从官方 `yolov5l.pt` 骨干初始化，C2Former 从官方 `resnet50-2stream.pth` 初始化），不使用 ImageNet 之外任何 Seal 相关预训练。
+- **发表情况核查（2026-12-03）**：CFT 只有 arXiv:2111.00273（2021）与 SSRN 预印本（2022），无期刊/会议版本；因此表中 `Source` 记作 `arXiv21`，正文引用时须写「preprint」，不能写成期刊论文。同类需注意：YOLOv11-RGBT（第 41 行）为 arXiv 2025 预印本。ICAFusion（PR 2024）、C2Former（TGRS 2024）、EI2Det（TCSVT 2025）、SFFR（TGRS 2025）均为同行评审版本。
 - 原计划第四个方法为 RGBT-Tiny 的 **UA-CMDet**，但其仓库依赖 torch ≤ 1.5 时代的 `mmdet` 自定义 CUDA 算子（`compile.sh` 编译 roi_align / dcn / nms 等 9 个算子），在本机 torch 2.x 下报 `src/nms_cuda.cpp:4:23: error: 'AT_CHECK' was not declared in this scope`；CUDA 10.2 无法为 RTX 4090（sm_89）生成代码，因此**改用 CFT 代码库自带的 add-fusion 配置**作为第四个对照，并在表中标注为 baseline 而非某篇论文的方法。UA-CMDet 的失败过程记录在 §6。
 
 ## 2. 数据准备
