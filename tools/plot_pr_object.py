@@ -116,6 +116,24 @@ def ap_step(rec, prec):
     return float(np.sum(np.diff(r) * p[1:]))
 
 
+def reorder_legend(handles, labels, last):
+    """Move the labels named in `last` (comma separated) to the end of the legend.
+
+    Matplotlib fills a multi-column legend top-down, first column first, so the
+    very last cell is "last column, bottom row" -- that is where the highlighted
+    method (Ours) should sit instead of the middle of the list.
+    """
+    names = [s.strip() for s in last.replace(';', ',').split(',') if s.strip()]
+    if not names:
+        return handles, labels
+    pairs = list(zip(handles, labels))
+    front = [p for p in pairs if p[1] not in names]
+    back = [p for p in pairs if p[1] in names]
+    back.sort(key=lambda p: names.index(p[1]))
+    both = front + back
+    return [p[0] for p in both], [p[1] for p in both]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--manifest', required=True,
@@ -131,6 +149,8 @@ def main():
     ap.add_argument('--legend-ncol', type=int, default=2)
     ap.add_argument('--legend-pt', type=float, default=0.0,
                     help='legend font size in pt before --font-scale (0 = figure_style.LEGEND_PT)')
+    ap.add_argument('--label-last', default='',
+                    help='comma separated labels moved to the end of the legend')
     ap.add_argument('--show-ap', dest='show_ap', action='store_true',
                     help='append "[AP=0.xxx]" to each legend entry')
     ap.add_argument('--no-show-ap', dest='show_ap', action='store_false')
@@ -180,7 +200,10 @@ def main():
     figure_style.finish(ax, fs, y_ticks=np.linspace(0, 1, 6))
     if args.title:
         ax.set_title(args.title, fontsize=9.5 * fs)
-    ax.legend(fontsize=(args.legend_pt or figure_style.LEGEND_PT) * fs, ncol=args.legend_ncol, loc=args.legend_loc,
+    handles, labels = ax.get_legend_handles_labels()
+    handles, labels = reorder_legend(handles, labels, args.label_last)
+    ax.legend(handles, labels, fontsize=(args.legend_pt or figure_style.LEGEND_PT) * fs,
+              ncol=args.legend_ncol, loc=args.legend_loc,
               frameon=True, edgecolor='0.85', framealpha=0.93,
               labelspacing=0.26, handlelength=1.6, borderpad=0.4)
 

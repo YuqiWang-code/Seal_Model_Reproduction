@@ -270,8 +270,26 @@ def save(fig, outdir, stem, dpi):
     return png, pdf
 
 
+def reorder_legend(handles, labels, last):
+    """Move the labels named in `last` (comma separated) to the end of the legend.
+
+    Matplotlib fills a multi-column legend top-down, first column first, so the
+    very last cell is "last column, bottom row" -- that is where the highlighted
+    method (Ours) should sit instead of the middle of the list.
+    """
+    names = [s.strip() for s in last.replace(';', ',').split(',') if s.strip()]
+    if not names:
+        return handles, labels
+    pairs = list(zip(handles, labels))
+    front = [p for p in pairs if p[1] not in names]
+    back = [p for p in pairs if p[1] in names]
+    back.sort(key=lambda p: names.index(p[1]))
+    both = front + back
+    return [p[0] for p in both], [p[1] for p in both]
+
+
 def legend_inside(ax, loc, labels, ncol=1, fontsize=6.4,
-                  labelspacing=0.28, borderpad=0.40):
+                  labelspacing=0.28, borderpad=0.40, handles=None):
     fontsize = fontsize * FS
     """Legend inside the axes (keeps the exported PNG square).
 
@@ -279,7 +297,7 @@ def legend_inside(ax, loc, labels, ncol=1, fontsize=6.4,
     grows tall enough to touch the lowest plateau line (HDNet at TPR 0.434);
     tightening the row spacing lowers the top edge without shrinking the font.
     """
-    ax.legend(fontsize=fontsize, frameon=True, ncol=ncol, loc=loc,
+    ax.legend(handles, labels, fontsize=fontsize, frameon=True, ncol=ncol, loc=loc,
               labelspacing=labelspacing, handlelength=1.8, borderpad=borderpad,
               edgecolor='0.8', framealpha=0.92)
 
@@ -340,6 +358,8 @@ def main():
                      help='only draw PR thresholds with FPR <= this (e.g. same window as ROC)')
     ap_.add_argument('--highlight', default='Ours',
                      help='label drawn thicker/on top; ignored when absent')
+    ap_.add_argument('--label-last', default='',
+                     help='comma separated labels moved to the end of the legend')
     ap_.add_argument('--font-scale', type=float, default=1.0,
                      help='multiply every font size (axis labels, ticks, legend) by this')
     ap_.add_argument('--knee-frac', type=float, default=0.98,
@@ -385,12 +405,14 @@ def main():
     if args.square:
         ax.set_box_aspect(1)
     handles, labels = ax.get_legend_handles_labels()
+    handles, labels = reorder_legend(handles, labels, args.label_last)
+    handles, labels = reorder_legend(handles, labels, args.label_last)
     if args.legend_inside:
         ncol = args.legend_cols or (2 if len(labels) > 9 else 1)
         legend_inside(ax, 'lower right', labels, ncol=ncol,
                       fontsize=args.legend_pt or figure_style.LEGEND_PT,
                       labelspacing=args.legend_labelspacing,
-                      borderpad=args.legend_borderpad)
+                      borderpad=args.legend_borderpad, handles=handles)
     else:
         legend_outside(fig, ax, handles, labels)
     save(fig, args.outdir, 'roc', args.dpi)
@@ -408,7 +430,7 @@ def main():
         legend_inside(ax, 'lower left', labels, ncol=ncol,
                       fontsize=args.legend_pt or figure_style.LEGEND_PT,
                       labelspacing=args.legend_labelspacing,
-                      borderpad=args.legend_borderpad)
+                      borderpad=args.legend_borderpad, handles=handles)
     else:
         legend_outside(fig, ax, handles, labels)
     save(fig, args.outdir, 'pr', args.dpi)
