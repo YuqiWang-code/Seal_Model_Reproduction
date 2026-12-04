@@ -296,6 +296,8 @@ P-R 曲线是**按 256 个阈值扫出来的**，和 ROC 用同一份直方图�
 
 **这些方法只输出框，没有逐像素分数图**，所以曲线是这样得到的：`tools/det_txt_to_prob.py` 把每条预测框按自身置信度填成 `round(conf×255)`（背景 0，重叠取最大值），得到与 GT 同名的 8 位图；此后与 mask 方法完全同一条流水线——`tools/roc_hist.py` 出像素级直方图（ROC / P-R），`tools/target_pr.py` 出目标级 PR（与表中 Pd/Fa 同一套 8 连通 + 质心 <3 px 匹配）。数据在服务器 `results/rgbt_prob_maps/<Method>/`、`results/roc_hist/<Method>.json`、`results/target_pr/<Method>.json`。
 
+**`roc_1.{png,pdf}`** 是同一份 `roc` 的图例紧凑版：18 条曲线时图例框偏高，会压住最下面那条平台线（HDNet，TPR 0.434），所以把 `labelspacing` 0.28→0.12、`borderpad` 0.40→0.28（新增 `--legend-labelspacing` / `--legend-borderpad`），框顶从 TPR≈0.45 降到≈0.42，那条线完整露出来；字号、配色、画布都不变，两者可互换引用。
+
 **读图必须注意三件事**：
 
 1. 对这四条曲线，横轴阈值 `t` 是**置信度阈值**（`t ≈ conf × 255`），不是 8 位灰度强度。`t = 128` 对应 `conf ≈ 0.50`，而它们在表里的操作点是 `conf` 0.20（ICAFusion / C2Former / EI2Det）与 0.30（SFFR），即 `t ≈ 51 / 51 / 51 / 77`，所以 summary 里 `Pd@t=128` 那一列对它们没有意义（0.0007–0.023），不要与表中 Pd 对照。

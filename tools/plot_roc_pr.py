@@ -270,11 +270,17 @@ def save(fig, outdir, stem, dpi):
     return png, pdf
 
 
-def legend_inside(ax, loc, labels, ncol=1, fontsize=6.4):
+def legend_inside(ax, loc, labels, ncol=1, fontsize=6.4,
+                  labelspacing=0.28, borderpad=0.40):
     fontsize = fontsize * FS
-    """Legend inside the axes (keeps the exported PNG square)."""
+    """Legend inside the axes (keeps the exported PNG square).
+
+    `labelspacing` / `borderpad` are exposed because with 18 curves the box
+    grows tall enough to touch the lowest plateau line (HDNet at TPR 0.434);
+    tightening the row spacing lowers the top edge without shrinking the font.
+    """
     ax.legend(fontsize=fontsize, frameon=True, ncol=ncol, loc=loc,
-              labelspacing=0.28, handlelength=1.8, borderpad=0.4,
+              labelspacing=labelspacing, handlelength=1.8, borderpad=borderpad,
               edgecolor='0.8', framealpha=0.92)
 
 
@@ -313,6 +319,11 @@ def main():
 
     ap_.add_argument('--legend-cols', type=int, default=0,
                         help='legend columns when --legend-inside (0 = auto: 1 up to 9 curves, else 2)')
+
+    ap_.add_argument('--legend-labelspacing', type=float, default=0.28,
+                        help='legend row spacing (smaller = shorter box, keeps fonts)')
+    ap_.add_argument('--legend-borderpad', type=float, default=0.40,
+                        help='legend inner padding (fraction of font size)')
     ap_.add_argument('--legend-pt', type=float, default=0.0,
                         help='legend font size in pt before --font-scale (0 = figure_style.LEGEND_PT)')
     ap_.add_argument('--two-segment', action='store_true',
@@ -377,7 +388,9 @@ def main():
     if args.legend_inside:
         ncol = args.legend_cols or (2 if len(labels) > 9 else 1)
         legend_inside(ax, 'lower right', labels, ncol=ncol,
-                      fontsize=args.legend_pt or figure_style.LEGEND_PT)
+                      fontsize=args.legend_pt or figure_style.LEGEND_PT,
+                      labelspacing=args.legend_labelspacing,
+                      borderpad=args.legend_borderpad)
     else:
         legend_outside(fig, ax, handles, labels)
     save(fig, args.outdir, 'roc', args.dpi)
@@ -393,7 +406,9 @@ def main():
     if args.legend_inside:
         ncol = args.legend_cols or (2 if len(labels) > 9 else 1)
         legend_inside(ax, 'lower left', labels, ncol=ncol,
-                      fontsize=args.legend_pt or figure_style.LEGEND_PT)
+                      fontsize=args.legend_pt or figure_style.LEGEND_PT,
+                      labelspacing=args.legend_labelspacing,
+                      borderpad=args.legend_borderpad)
     else:
         legend_outside(fig, ax, handles, labels)
     save(fig, args.outdir, 'pr', args.dpi)
