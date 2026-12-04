@@ -1,0 +1,76 @@
+{
+ "methods": [
+  {
+   "label": "DNA-Net",
+   "hist": "tmp/roc\\server\\DNANet.json"
+  },
+  {
+   "label": "UIU-Net",
+   "hist": "tmp/roc\\server\\UIU-Net.json"
+  },
+  {
+   "label": "MSHNet",
+   "hist": "tmp/roc\\server\\MSHNet.json"
+  },
+  {
+   "label": "SCTransNet",
+   "hist": "tmp/roc\\server\\SCTransNet.json"
+  },
+  {
+   "label": "RPCANet",
+   "hist": "tmp/roc\\server\\RPCANet.json"
+  },
+  {
+   "label": "HDNet",
+   "hist": "tmp/roc\\server\\HDNet.json"
+  },
+  {
+   "label": "ILNet",
+   "hist": "tmp/roc\\server\\ILNet.json"
+  },
+  {
+   "label": "L2SKNet",
+   "hist": "tmp/roc\\server\\L2SKNet.json"
+  },
+  {
+   "label": "BGM",
+   "hist": "tmp/roc\\server\\BGM.json"
+  },
+  {
+   "label": "DRPCA-Net",
+   "hist": "tmp/roc\\server\\DRPCANet.json"
+  },
+  {
+   "label": "RPCANet++",
+   "hist": "tmp/roc\\server\\RPCANetpp.json"
+  },
+  {
+   "label": "DURD",
+   "hist": "tmp/roc\\server\\DURD.json"
+  },
+  {
+   "label": "SAM3",
+   "hist": "tmp/roc\\SAM3__test_maps.json"
+  },
+  {
+   "label": "Ours",
+   "hist": "tmp/roc\\Ours1105__test_maps.json"
+  },
+  {
+   "label": "ICAFusion",
+   "hist": "tmp/roc/v14\\ICAFusion.hist.json"
+  },
+  {
+   "label": "C2Former",
+   "hist": "tmp/roc/v14\\C2Former.hist.json"
+  },
+  {
+   "label": "EI2Det",
+   "hist": "tmp/roc/v14\\EI2Det.hist.json"
+  },
+  {
+   "label": "SFFR",
+   "hist": "tmp/roc/v14\\SFFR.hist.json"
+  }
+ ]
+}

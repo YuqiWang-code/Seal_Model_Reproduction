@@ -27,11 +27,13 @@ from matplotlib.ticker import MaxNLocator
 import figure_style
 
 # Ours first (red); baselines get clearly separated hues, no near-duplicates.
+# 20 entries: v14 needs 17 baseline colours (18 curves incl. Ours).
 MAIN_COLOR = '#d62728'          # reserved for the highlighted method
 COLORS = [
     '#1f77b4', '#ff7f0e', '#2ca02c', '#9467bd', '#8c564b', '#e377c2',
     '#17becf', '#bcbd22', '#7f7f7f', '#393b79', '#637939', '#8c6d31',
     '#4e79a7', '#a55194', '#76b7b2', '#59a14f',
+    '#aec7e8', '#98df8a', '#ffbb78', '#c5b0d5',
 ]
 
 # Every hard-coded point size below is multiplied by this. It is set from
@@ -308,6 +310,11 @@ def main():
                      help='make the axes box square (1:1) so the rise looks steeper')
     ap_.add_argument('--legend-inside', action='store_true',
                      help='put the legend inside the axes so the exported PNG is square too')
+
+    ap_.add_argument('--legend-cols', type=int, default=0,
+                        help='legend columns when --legend-inside (0 = auto: 1 up to 9 curves, else 2)')
+    ap_.add_argument('--legend-pt', type=float, default=0.0,
+                        help='legend font size in pt before --font-scale (0 = figure_style.LEGEND_PT)')
     ap_.add_argument('--two-segment', action='store_true',
                      help='draw each ROC as straight rise + straight plateau (knee style)')
     ap_.add_argument('--pr-min-pred', type=int, default=0,
@@ -368,7 +375,9 @@ def main():
         ax.set_box_aspect(1)
     handles, labels = ax.get_legend_handles_labels()
     if args.legend_inside:
-        legend_inside(ax, 'lower right', labels, ncol=2 if len(labels) > 9 else 1)
+        ncol = args.legend_cols or (2 if len(labels) > 9 else 1)
+        legend_inside(ax, 'lower right', labels, ncol=ncol,
+                      fontsize=args.legend_pt or figure_style.LEGEND_PT)
     else:
         legend_outside(fig, ax, handles, labels)
     save(fig, args.outdir, 'roc', args.dpi)
@@ -382,7 +391,9 @@ def main():
         ax.set_box_aspect(1)
     handles, labels = ax.get_legend_handles_labels()
     if args.legend_inside:
-        legend_inside(ax, 'lower left', labels, ncol=2 if len(labels) > 9 else 1)
+        ncol = args.legend_cols or (2 if len(labels) > 9 else 1)
+        legend_inside(ax, 'lower left', labels, ncol=ncol,
+                      fontsize=args.legend_pt or figure_style.LEGEND_PT)
     else:
         legend_outside(fig, ax, handles, labels)
     save(fig, args.outdir, 'pr', args.dpi)

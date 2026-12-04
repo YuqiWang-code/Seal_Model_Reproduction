@@ -35,7 +35,8 @@ import figure_style
 MAIN_COLOR = '#d62728'
 COLORS = ['#1f77b4', '#ff7f0e', '#2ca02c', '#9467bd', '#8c564b', '#e377c2',
           '#17becf', '#bcbd22', '#7f7f7f', '#393b79', '#637939', '#8c6d31',
-          '#4e79a7', '#a55194', '#76b7b2', '#59a14f']
+          '#4e79a7', '#a55194', '#76b7b2', '#59a14f',
+          '#aec7e8', '#98df8a', '#ffbb78', '#c5b0d5']
 
 
 def color_map(labels, highlight):
@@ -128,6 +129,8 @@ def main():
     ap.add_argument('--highlight', default='Ours')
     ap.add_argument('--legend-loc', default='lower left')
     ap.add_argument('--legend-ncol', type=int, default=2)
+    ap.add_argument('--legend-pt', type=float, default=0.0,
+                    help='legend font size in pt before --font-scale (0 = figure_style.LEGEND_PT)')
     ap.add_argument('--show-ap', dest='show_ap', action='store_true',
                     help='append "[AP=0.xxx]" to each legend entry')
     ap.add_argument('--no-show-ap', dest='show_ap', action='store_false')
@@ -177,7 +180,7 @@ def main():
     figure_style.finish(ax, fs, y_ticks=np.linspace(0, 1, 6))
     if args.title:
         ax.set_title(args.title, fontsize=9.5 * fs)
-    ax.legend(fontsize=figure_style.LEGEND_PT * fs, ncol=args.legend_ncol, loc=args.legend_loc,
+    ax.legend(fontsize=(args.legend_pt or figure_style.LEGEND_PT) * fs, ncol=args.legend_ncol, loc=args.legend_loc,
               frameon=True, edgecolor='0.85', framealpha=0.93,
               labelspacing=0.26, handlelength=1.6, borderpad=0.4)
 
